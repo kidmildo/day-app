@@ -79,6 +79,9 @@ svg.viz{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y
 .arow-on{display:flex;align-items:center;gap:8px;color:var(--sub)}
 .apreview{background:var(--weak);border-radius:14px;padding:12px 14px;color:var(--ink)}
 .ocrmsg{margin:-8px 0 0;color:var(--sub)}
+.shr{align-items:center}.shr .item{display:grid;gap:4px;min-width:0}.shr .f{min-height:36px;padding:6px 8px;font-size:14px!important}
+.shtime{display:flex;gap:4px;align-items:center}.shtime .f{flex:1;min-width:0}
+.shsum{font-size:13px;color:var(--sub);display:grid;gap:2px}.shsum b{color:var(--ink)}
 .card,.panel{background:var(--card);border-radius:18px;padding:18px 18px}
 h2{font-size:18px;font-weight:700;margin:0 0 12px;line-height:1.3;letter-spacing:-.02em}
 h3{font-size:16px;font-weight:700;margin:0 0 8px;line-height:1.35;letter-spacing:-.02em}
@@ -305,6 +308,7 @@ footer details{margin-top:12px}
       <button class="icon" id="c-next" aria-label="다음 달">›</button>
     </div>
     <div class="cal" id="c-grid"></div>
+    <div class="row" style="margin:12px 4px 0;flex-wrap:nowrap"><div id="c-shift" style="flex:1;min-width:0"></div><label class="btn ghost sm" style="display:inline-flex;align-items:center;flex:none">시프트표 사진<input type="file" id="sh-pick" accept="image/*" multiple hidden></label></div>
   </div>
   <div class="card">
     <h3 id="c-dt"></h3>
@@ -539,6 +543,7 @@ function rCal(){
   const weeks=wk?1:Math.ceil((first.getDay()+new Date(y,m+1,0).getDate())/7);
   $('c-title').textContent=wk?(m+1)+'월 '+Math.ceil((sd.getDate()+new Date(sd.getFullYear(),sd.getMonth(),1).getDay())/7)+'째 주':y+'년 '+(m+1)+'월';
   $('c-grid').classList.toggle('week',wk);
+  $('c-shift').innerHTML=shiftMonthHTML(y,m);
   const last=new Date(start);last.setDate(start.getDate()+weeks*7-1);
   for(const e of occ(ymd(start),ymd(last)))(byDay[e.date]??=[]).push(e);
   for(const t of txs())if(t.type!=='in')spend[t.date]=(spend[t.date]||0)+(+t.amount||0);
@@ -821,12 +826,12 @@ function rAsset(){
 }
 
 /* ---------- reading a Toss assets screenshot ---------- */
-let ocrW=null;
-async function getOCR(){
+const ocrWs={};
+async function getOCR(lang='kor'){
   const base=new URL('vendor/tesseract/',location.href).href;
   if(!window.Tesseract)await new Promise((res,rej)=>{const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)});
-  if(!ocrW)ocrW=await Tesseract.createWorker('kor',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'lang',workerBlobURL:false});
-  return ocrW;
+  if(!ocrWs[lang])ocrWs[lang]=Tesseract.createWorker(lang,1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'lang',workerBlobURL:false});
+  try{return await ocrWs[lang]}catch(e){delete ocrWs[lang];throw e}
 }
 async function prepImage(file){
   const bmp=await createImageBitmap(file);
@@ -989,6 +994,211 @@ function drawBatchPrev(){
   <div class="kv"><span><b style="color:var(--ink)">순수익</b></span><b class="${c.profit>=0?'inc':'warn'}" style="font-size:17px">${esc(signWon(c.profit))}</b></div><div class="kv"><span>ㄴ 판매 마진</span><b>${esc(signWon(c.margin))}</b></div><div class="kv"><span>ㄴ 환차익</span><b class="${c.fx>=0?'warn':'cool'}">${esc(signWon(c.fx))}</b></div>`:'<span class="small mute">물건을 골라 주세요.</span>';
 }
 
+/* ---------- 알바 시프트표 사진 → 내 근무 일정 ---------- */
+const SH_DEF='ドヨン';
+const shName=()=>S.cfg.shift?.name||SH_DEF;
+const kanaN=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').replace(/[ョｮ]/g,'ヨ').replace(/[ャ]/g,'ヤ').replace(/[ュ]/g,'ユ').replace(/[ッ]/g,'ツ').replace(/ソ/g,'ン').replace(/[トﾄ]/g,'ド').replace(/[ー一−]/g,'ー');
+function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function nameHit(txt,name){const t=kanaN(txt),n=kanaN(name);if(!n)return false;if(t.includes(n))return true;if(n.length<3)return false;for(let i=0;i+n.length-1<=t.length;i++){const s=t.slice(i,i+n.length);if(lev(s,n)<=1&&s[0]===n[0])return true}return false}
+const TIME=/(\d{1,2})\s*[:：;.時]\s*(\d{2})?\s*[~〜～\-=ー一−_]+\s*(\d{1,2})\s*[:：;.時]?\s*(\d{2})?/;
+const hm=(h,m)=>pad(+h)+':'+pad(+(m||0));
+const shHours=(a,b)=>{const[x,y]=a.split(':').map(Number),[p,q]=b.split(':').map(Number);let v=(p*60+q-(x*60+y))/60;if(v<0)v+=24;return v};
+async function shiftCanvas(file){
+  const bmp=await createImageBitmap(file);const sc=Math.max(1,Math.min(2,1900/bmp.width));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+  const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);return c;
+}
+// dark vertical lines inside a horizontal band = column borders
+function colBounds(c,y0,y1){
+  const x=c.getContext('2d',{willReadFrequently:true}),W=c.width,h=Math.max(4,Math.round(y1-y0)),d=x.getImageData(0,Math.round(y0),W,h).data,run=[];
+  for(let i=0;i<W;i++){let k=0;for(let j=0;j<h;j++){const p=(j*W+i)*4;if(d[p]+d[p+1]+d[p+2]<270)k++}run.push(k/h>.75)}
+  const xs=[];for(let i=0;i<W;i++)if(run[i]){let j=i;while(j+1<W&&run[j+1])j++;xs.push((i+j)/2);i=j}
+  return xs.filter((v,i)=>i===0||v-xs[i-1]>30);
+}
+// full-width coloured rows: gray = weekday/date header, pink = ホール, blue = キッチン
+function findBands(c){
+  const W=c.width,H=c.height,d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,cls=[];
+  for(let y=0;y<H;y++){let g=0,p=0,b=0,n=0;
+    for(let x=0;x<W;x+=3){const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];n++;
+      if(Math.abs(R-G)<10&&Math.abs(G-B)<10&&R>185&&R<236)g++;
+      else if(R>225&&G>180&&G<225&&B>180&&B<230&&R-B>15)p++;
+      else if(B>220&&R>130&&R<200&&B-R>30)b++}
+    cls.push(g/n>.5?'g':p/n>.5?'p':b/n>.5?'b':'')}
+  const out=[];for(let y=0;y<H;y++){if(!cls[y])continue;let e=y;while(e+1<H&&(cls[e+1]===cls[y]||(!cls[e+1]&&cls[e+2]===cls[y]&&e+2<H)))e++;if(e-y>=6)out.push({cls:cls[y],y0:y,y1:e});y=e}
+  return out;
+}
+function cellCanvas(c,x0,y0,x1,y1){
+  const w=Math.max(1,Math.round(x1-x0)),h=Math.max(1,Math.round(y1-y0)),k=3,o=document.createElement('canvas');o.width=w*k;o.height=h*k;
+  const g=o.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(c,x0,y0,w,h,0,0,w*k,h*k);
+  const im=g.getImageData(0,0,o.width,o.height),d=im.data;for(let i=0;i<d.length;i+=4){const v=Math.min(d[i],d[i+1],d[i+2])<150?0:255;d[i]=d[i+1]=d[i+2]=v}g.putImageData(im,0,0);return o;
+}
+// the slash in "12/20" is often read as 7 ("12720")
+function cellDate(t){
+  const ok=(m,d)=>m>=1&&m<=12&&d>=1&&d<=31;t=t.replace(/7\//,'/');
+  const m=t.match(/^(\d{1,2})\/(\d{1,2})$/);if(m&&ok(+m[1],+m[2]))return[+m[1],+m[2]];
+  const q=t.replace(/\//g,'7');
+  for(let i=1;i<q.length-1;i++)if(q[i]==='7'){const a=+q.slice(0,i),b=+q.slice(i+1);if(ok(a,b)&&q.length-i-1<=2)return[a,b]}
+  return null;
+}
+function nearYear(m,d){const t=new Date(now);let best=null;for(const y of [t.getFullYear()-1,t.getFullYear(),t.getFullYear()+1]){const v=new Date(y,m-1,d);if(!best||Math.abs(v-t)<Math.abs(best-t))best=v}return best}
+async function readShiftImage(file,onMsg){
+  const w=await getOCR('jpn');
+  const c=await shiftCanvas(file);
+  onMsg?.('표에서 글자를 찾는 중…');
+  await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'});
+  const r=await w.recognize(c,{},{blocks:true});
+  const lines=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])lines.push({text:l.text,bb:l.bbox,words:(l.words||[]).map(x=>({t:x.text,bb:x.bbox}))});
+  const bands=findBands(c),grays=bands.filter(b=>b.cls==='g'),heads=[];
+  for(let i=0;i<grays.length;i++){const g=grays[i],n=grays[i+1];
+    if(n&&n.y0-g.y1<16){heads.push({y0:n.y0,y1:n.y1});i++}
+    else if(g.y1-g.y0>44)heads.push({y0:(g.y0+g.y1)/2,y1:g.y1});}
+  const secs=bands.filter(b=>b.cls==='p'||b.cls==='b').map(b=>({y:b.y0,name:b.cls==='b'?'키친':'홀'}));
+  const tables=[];
+  for(const hd of heads){
+    const by0=hd.y0+2,by1=hd.y1-1;
+    let xs=colBounds(c,by0+2,by1-2);
+    if(xs.length<4)xs=Array.from({length:8},(_,i)=>c.width*i/7);
+    const cols=[];for(let i=0;i+1<xs.length;i++)if(xs[i+1]-xs[i]>40)cols.push([xs[i],xs[i+1]]);
+    onMsg?.(`날짜 읽는 중… (${tables.length+1}번째 표)`);
+    await w.setParameters({tessedit_char_whitelist:'0123456789/',tessedit_pageseg_mode:'7'});
+    const votes={};let raw;
+    for(let i=0;i<cols.length;i++){
+      const rr=await w.recognize(cellCanvas(c,cols[i][0]+4,by0,cols[i][1]-4,by1));const t=rr.data.text.replace(/\s/g,'');(raw??=[]).push(t);
+      const m=cellDate(t);if(!m)continue;
+      const dt=nearYear(m[0],m[1]);dt.setDate(dt.getDate()-i);const k=ymd(dt);votes[k]=(votes[k]||0)+1;
+    }
+    await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'});
+    const anchor=Object.entries(votes).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+    tables.push({y:hd.y0,y1:hd.y1,cols,anchor,raw,canvas:c});
+  }
+  return{lines,tables,secs};
+}
+function matchShifts(o,name){
+  const out=[];
+  for(const l of o.lines){
+    const ws=l.words;
+    for(let i=0;i<ws.length;i++){
+      let txt=ws[i].t,j=i;
+      if(!nameHit(txt,name)&&ws[i+1]&&nameHit(txt+ws[i+1].t,name)&&!nameHit(ws[i+1].t,name)){txt+=ws[i+1].t;j=i+1}
+      if(!nameHit(txt,name))continue;
+      const tb=o.tables.filter(t=>t.y<ws[i].bb.y0).pop();if(!tb||!tb.anchor)continue;
+      const cx=(ws[i].bb.x0+ws[i].bb.x1)/2;let ci=tb.cols.findIndex(([a,b])=>cx>=a&&cx<b);
+      if(ci<0)continue;const cw=tb.cols[ci][1];
+      let tail=txt;for(let k=j+1;k<ws.length&&k<=j+5&&ws[k].bb.x0<cw;k++)tail+=' '+ws[k].t;
+      const tm=tail.match(TIME);
+      const d=pd(tb.anchor);d.setDate(d.getDate()+ci);
+      const sec=o.secs.filter(s=>s.y>tb.y&&s.y<ws[i].bb.y0).pop()?.name||'';
+      let rgb=null;if(tb.canvas){const px=tb.canvas.getContext('2d',{willReadFrequently:true}).getImageData(Math.round(tb.cols[ci][0]+10),Math.round((ws[i].bb.y0+ws[i].bb.y1)/2-tb.off),1,1).data;rgb=[px[0],px[1],px[2]]}
+      out.push({date:ymd(d),start:tm?hm(tm[1],tm[2]):'',end:tm?hm(tm[3],tm[4]):'',sec,on:true,rgb});
+      i=j;
+    }
+  }
+  const seen=new Set();return out.filter(s=>{const k=s.date+s.start;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+}
+// second look: cells painted in the same colour as my name's cells, read one by one
+async function colorPass(res,found){
+  const out=[];if(!found.length)return out;
+  const w=await getOCR('jpn');
+  const cs=found.map(f=>f.rgb).filter(Boolean);if(!cs.length)return out;
+  const med=k=>cs.map(c=>c[k]).sort((a,b)=>a-b)[cs.length>>1],col=[med(0),med(1),med(2)];
+  const near=(d,i)=>Math.hypot(d[i]-col[0],d[i+1]-col[1],d[i+2]-col[2])<38;
+  const have=new Set(found.map(f=>f.date));
+  await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'7'});
+  for(const[ti,t]of res.tables.entries()){
+    if(!t.anchor||!t.canvas)continue;
+    const c=t.canvas,W=c.width,next=res.tables.slice(ti+1).find(x=>x.canvas===c),yA=Math.round(t.y1-t.off+2),yB=Math.round(next?next.y-next.off-4:c.height);
+    if(yB<=yA)continue;
+    const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,yA,W,yB-yA).data;
+    for(let ci=0;ci<t.cols.length;ci++){
+      const dd=pd(t.anchor);dd.setDate(dd.getDate()+ci);const ds=ymd(dd);if(have.has(ds))continue;
+      const[x0,x1]=t.cols[ci],xs=[x0+8,x0+14,x1-14,x1-8].map(Math.round);
+      for(let y=0;y<yB-yA;y++){
+        if(!xs.every(x=>near(d,(y*W+x)*4)))continue;
+        let e=y;while(e+1<yB-yA&&xs.every(x=>near(d,((e+1)*W+x)*4)))e++;
+        if(e-y>=14){
+          const cv=cellCanvas2(c,x0+5,yA+y,x1-5,yA+e+1),rr=await w.recognize(cv),txt=rr.data.text;
+          const tm=txt.match(TIME);
+          if(tm&&nameHit(txt,res.name)){out.push({date:ds,start:hm(tm[1],tm[2]),end:hm(tm[3],tm[4]),sec:res.secs.filter(s=>s.y>t.y&&s.y<yA+y+t.off).pop()?.name||'',on:true});have.add(ds)}
+        }
+        y=e;
+      }
+    }
+  }
+  await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'});
+  return out;
+}
+function cellCanvas2(c,x0,y0,x1,y1){
+  const w=Math.max(1,Math.round(x1-x0)),h=Math.max(1,Math.round(y1-y0)),k=2,o=document.createElement('canvas');o.width=w*k;o.height=h*k;
+  const g=o.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(c,x0,y0,w,h,0,0,w*k,h*k);
+  const im=g.getImageData(0,0,o.width,o.height),d=im.data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];const dark=s/(d.length/4)/3<140;
+  for(let i=0;i<d.length;i+=4){const v=dark?255-Math.min(d[i],d[i+1],d[i+2]):Math.min(d[i],d[i+1],d[i+2]);const b=v<128?0:255;d[i]=d[i+1]=d[i+2]=b}g.putImageData(im,0,0);return o;
+}
+function shiftRange(o){let lo=null,hi=null;for(const t of o.tables){if(!t.anchor)continue;const a=t.anchor,e=pd(a);e.setDate(e.getDate()+Math.max(0,t.cols.length-1));const b=ymd(e);if(!lo||a<lo)lo=a;if(!hi||b>hi)hi=b}return lo?[lo,hi]:null}
+function shiftSheet(){
+  return `<h2>알바 시프트 불러오기</h2><p class="small ocrmsg" id="sh-msg">사진을 읽는 중…</p>
+  <div class="two">${field('표에 적힌 내 이름',`<input class="f" id="sh-name" value="${esc(shName())}" autocomplete="off">`)}${field('시급 (엔, 선택)',`<input class="f" id="sh-wage" inputmode="numeric" value="${S.cfg.shift?.wage?esc(Number(S.cfg.shift.wage).toLocaleString('ko-KR')):''}" placeholder="예: 1,200">`)}</div>
+  <ul class="list" id="sh-list"></ul><div class="apreview" id="sh-sum" hidden></div>
+  <label class="small arow-on" id="sh-replw" hidden><input type="checkbox" class="chk" id="sh-repl" checked><span id="sh-repl-t"></span></label>`;
+}
+function drawShifts(){
+  if(sheet?.kind!=='shift')return;
+  const l=sheet.shifts||[];
+  $('sh-list').innerHTML=l.length?l.map((s,i)=>`<li class="shr"><input type="checkbox" class="chk" data-si="${i}" data-k="on" ${s.on?'checked':''} aria-label="넣기"><span class="item"><input class="f" type="date" data-si="${i}" data-k="date" value="${esc(s.date)}" aria-label="날짜"><span class="shtime"><input class="f" type="time" data-si="${i}" data-k="start" value="${esc(s.start)}" aria-label="시작"><span>~</span><input class="f" type="time" data-si="${i}" data-k="end" value="${esc(s.end)}" aria-label="끝"></span></span><span class="small mute" style="width:30px;text-align:right">${esc(s.sec)}</span></li>`).join(''):(sheet.ocr?`<p class="small mute" style="margin:0">표에서 ‘${esc($('sh-name').value)}’를 찾지 못했어요. 이름을 표에 적힌 그대로 써 보세요.</p>`:'');
+  const on=l.filter(s=>s.on&&s.date),hrs=on.reduce((a,s)=>a+(s.start&&s.end?shHours(s.start,s.end):0),0),wage=num($('sh-wage').value);
+  $('sh-sum').hidden=!on.length;
+  $('sh-sum').innerHTML=`근무 <b>${on.length}번</b> · 총 <b>${+hrs.toFixed(1)}시간</b>${wage?` · 예상 <b>¥${Math.round(hrs*wage).toLocaleString('ko-KR')}</b>`:''}`;
+  const rg=sheet.range,old=rg?Object.values(S.ev).filter(e=>e.shift&&e.date>=rg[0]&&e.date<=rg[1]).length:0;
+  $('sh-replw').hidden=!old;if(old)$('sh-repl-t').textContent=`${fmtD(rg[0]).replace(/ \S+요일$/,'')}~${fmtD(rg[1]).replace(/ \S+요일$/,'')}에 있던 알바 일정 ${old}개는 이 표로 바꾸기`;
+  $('q-save-sh')&&($('q-save-sh').disabled=!on.length);
+}
+async function runShift(files){
+  openSheet('shift');const msg=t=>{if(sheet?.kind==='shift')$('sh-msg').textContent=t};
+  try{
+    msg('글자 읽는 도구를 준비하고 있어요… (처음 한 번은 몇 초 걸려요)');
+    const res={lines:[],tables:[],secs:[]};let off=0;
+    for(let i=0;i<files.length;i++){
+      msg(`사진 ${i+1}/${files.length} 읽는 중…`);
+      const o=await readShiftImage(files[i],t=>msg(`사진 ${i+1}/${files.length} · ${t}`));
+      // stack results from several photos on one vertical axis
+      const shiftY=bb=>({...bb,y0:bb.y0+off,y1:bb.y1+off});
+      res.lines.push(...o.lines.map(l=>({...l,bb:shiftY(l.bb),words:l.words.map(w=>({...w,bb:shiftY(w.bb)}))})));
+      res.tables.push(...o.tables.map(t=>({...t,y:t.y+off,y1:t.y1+off,off})));res.secs.push(...o.secs.map(s=>({...s,y:s.y+off})));
+      off+=1e5;
+    }
+    if(sheet?.kind!=='shift')return;
+    sheet.ocr=res;sheet.range=shiftRange(res);await findMine();
+  }catch(e){msg('사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.')}
+}
+async function findMine(){
+  const res=sheet.ocr,name=$('sh-name').value.trim()||SH_DEF;res.name=name;
+  const a=matchShifts(res,name);sheet.shifts=a;drawShifts();
+  $('sh-msg').textContent='한 번 더 꼼꼼히 확인하는 중…';
+  let b=[];try{b=await colorPass(res,a)}catch(e){}
+  if(sheet?.kind!=='shift'||sheet.ocr!==res||res.name!==name)return;
+  sheet.shifts=[...a,...b].sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start));
+  const nt=res.tables.length,bad=res.tables.filter(t=>!t.anchor).length;
+  $('sh-msg').textContent=nt?`표 ${nt}개에서 ${sheet.shifts.length}번의 근무를 찾았어요.${bad?` (날짜를 못 읽은 표 ${bad}개)`:''} 날짜와 시간이 맞는지 확인해 주세요.`:'요일·날짜 줄(회색 줄)을 찾지 못했어요. 표 전체가 나오게 찍은 사진인지 확인해 주세요.';
+  drawShifts();
+}
+function saveShifts(){
+  const on=(sheet.shifts||[]).filter(s=>s.on&&s.date);if(!on.length)return;
+  const name=$('sh-name').value.trim()||SH_DEF,wage=num($('sh-wage').value);
+  const before={ev:{}};const touched=[];
+  if(sheet.range&&$('sh-repl')?.checked)for(const e of Object.values(S.ev))if(e.shift&&e.date>=sheet.range[0]&&e.date<=sheet.range[1]){before.ev[e.id]=e;delete S.ev[e.id];S.pend['ev/'+e.id]={op:'del'}}
+  for(const s of on){const id='sh-'+s.date+'-'+(s.start||'x').replace(':','');if(S.ev[id])before.ev[id]=S.ev[id];
+    const e={id,title:'알바'+(s.sec?' · '+s.sec:''),date:s.date,time:s.start,end:s.end,note:s.start&&s.end?`${s.start}~${s.end} · ${+shHours(s.start,s.end).toFixed(1)}시간`:'',color:'초록',shift:true,done:false,rep:'',until:'',created:Date.now()};
+    S.ev[id]=e;S.pend['ev/'+id]={op:'put',item:e};touched.push(id)}
+  S.cfg.shift={...(S.cfg.shift||{}),id:'shift',name,wage};S.pend['cfg/shift']={op:'put',item:S.cfg.shift};
+  saveLocal();closeSheet();render();
+  toast(`알바 ${on.length}번을 일정에 넣었어요`,()=>{for(const id of touched){delete S.ev[id];S.pend['ev/'+id]={op:'del'}}for(const[id,e]of Object.entries(before.ev)){S.ev[id]=e;S.pend['ev/'+id]={op:'put',item:e}}saveLocal();render()});
+}
+function shiftMonthHTML(y,m){
+  const k=y+'-'+pad(m+1),l=Object.values(S.ev).filter(e=>e.shift&&e.date.startsWith(k));if(!l.length)return'';
+  const hrs=l.reduce((a,e)=>a+(e.time&&e.end?shHours(e.time,e.end):0),0),wage=+S.cfg.shift?.wage||0;
+  const t=ymd(now),done=l.filter(e=>e.date<=t).reduce((a,e)=>a+(e.time&&e.end?shHours(e.time,e.end):0),0);
+  return `<div class="shsum"><span>${m+1}월 알바 <b>${l.length}번</b> · <b>${+hrs.toFixed(1)}시간</b></span>${wage?`<span>예상 <b>¥${Math.round(hrs*wage).toLocaleString('ko-KR')}</b>${done<hrs?` <span class="mute">(지금까지 ¥${Math.round(done*wage).toLocaleString('ko-KR')})</span>`:''}</span>`:''}</div>`;
+}
+
 const KMI={'':'kuri-stand.png',sleep:'kuri-stand.png',yay:'kuri-peek.png',face:'kuri-face.png'};
 const KM=(v,n=26)=>`<img class="km" src="img/${KMI[v||'']}" height="${n}" alt="" style="width:auto;object-fit:contain">`;
 /* ---------- quick entry: one line or a pasted payment text ---------- */
@@ -1132,6 +1342,7 @@ function openSheet(kind,id,preset){
     <div class="row" style="margin-top:2px"><button type="button" class="btn ghost sm" id="a-add">+ 항목 추가</button>${navigator.clipboard?.readText?'<button type="button" class="btn ghost sm" id="a-paste">복사한 글자로 채우기</button>':''}</div></div>
     ${field('그 밖의 손실 직접 적기 (원)',`<input class="f" id="f-extra" inputmode="numeric" value="${a.extra?esc(Number(a.extra).toLocaleString('ko-KR')):''}" placeholder="예: 300,000">`)}
     <div class="apreview" id="a-prev"></div>`;}
+  if(kind==='shift')h=shiftSheet();
   if(kind==='sell')h=sellSheet(it);
   if(kind==='batch')h=batchSheet(it);
   if(kind==='quick'){const fv=favs();sheet.fv=fv;
@@ -1191,6 +1402,7 @@ $('frm').addEventListener('submit',e=>{
     if(was)del('asset',id);
     put('asset',{id:nid,date:v['f-date']||ymd(now),total:t,items,extra:num(v['f-extra']),memo:v['f-memo'].trim(),groups:sheet.groups||null,updated:Date.now()});
     closeSheet();toast(wkLabel(nid)+' 자산을 기록했어요',()=>{if(prior)put('asset',prior);else del('asset',nid);if(was)put('asset',was)});return}
+  if(kind==='shift'){saveShifts();return}
   if(kind==='sell'){const jpy=num(v['f-jpy']);if(!v['f-name'].trim()&&!jpy){$('f-name').focus();return}
     const price=num(v['f-price']);
     const rec={...(old||{}),id:id||uid(),name:v['f-name'].trim(),jpy,rate:(parseFloat(v['f-rate'])/100)||fxRate('JPY'),price,fee:num(v['f-fee']),bdate:v['f-bdate'],sdate:price?(v['f-sdate']||ymd(now)):v['f-sdate'],memo:v['f-memo'].trim(),created:old?.created||Date.now()};
@@ -1241,6 +1453,11 @@ $('frm').addEventListener('input',e=>{
   if(sheet?.kind==='asset')drawAPrev();
 });
 document.addEventListener('change',e=>{if(e.target.id==='a-pick'&&e.target.files?.length){const f=[...e.target.files];e.target.value='';runToss(f)}});
+document.addEventListener('change',e=>{if(e.target.id==='sh-pick'&&e.target.files?.length){const f=[...e.target.files];e.target.value='';runShift(f)}});
+$('frm').addEventListener('change',e=>{const i=e.target.dataset?.si;if(i==null||sheet?.kind!=='shift')return;const x=sheet.shifts[+i];if(!x)return;const k=e.target.dataset.k;x[k]=k==='on'?e.target.checked:e.target.value;drawShifts()});
+{let t=0;$('frm').addEventListener('input',e=>{if(sheet?.kind!=='shift')return;
+  if(e.target.id==='sh-wage'){const n=num(e.target.value);e.target.value=n?n.toLocaleString('ko-KR'):'';drawShifts()}
+  if(e.target.id==='sh-name'&&sheet.ocr){clearTimeout(t);t=setTimeout(()=>{if(sheet?.kind!=='shift')return;findMine()},500)}})}
 $('frm').addEventListener('change',e=>{const bi=e.target.dataset?.bi;if(bi&&sheet?.kind==='batch'){if(e.target.checked)sheet.pick.add(bi);else sheet.pick.delete(bi);drawBatchPrev()}});
 $('frm').addEventListener('change',e=>{const i=e.target.dataset?.qi;if(i!=null&&sheet?.kind==='quick'){sheet.qo[i]=e.target.value;drawQuick()}});
 $('frm').addEventListener('keydown',e=>{if(e.target.id==='q-in'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('frm').requestSubmit()}});
