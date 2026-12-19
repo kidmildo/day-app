@@ -79,6 +79,7 @@ svg.viz{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y
 .arow-on{display:flex;align-items:center;gap:8px;color:var(--sub)}
 .apreview{background:var(--weak);border-radius:14px;padding:12px 14px;color:var(--ink)}
 .ocrmsg{margin:-8px 0 0;color:var(--sub)}
+.addrow{margin-bottom:6px}
 .shr{align-items:center}.shr .item{display:grid;gap:4px;min-width:0}.shr .f{min-height:36px;padding:6px 8px;font-size:14px!important}
 .shtime{display:flex;gap:4px;align-items:center}.shtime .f{flex:1;min-width:0}
 .shsum{font-size:13px;color:var(--sub);display:grid;gap:2px}.shsum b{color:var(--ink)}
@@ -793,7 +794,9 @@ const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(
 const wkId=ds=>'w'+ymd(monday(pd(ds)));
 const wkLabel=id=>{const d=pd(id.slice(1));return (d.getMonth()+1)+'월 '+d.getDate()+'일 주'};
 const lossOf=it=>{const p=+it.pct,a=+it.amount;return p<0&&p>-100&&a>0?Math.round(a/(1+p/100)-a):0};
-const hypoOf=a=>(+a.total||0)+(a.items||[]).reduce((s,it)=>s+(it.on?lossOf(it):0),0)+(+a.extra||0);
+const addsOf=a=>(a.adds||[]).reduce((s,x)=>s+(+x.amount||0),0);
+const grandOf=a=>(+a.total||0)+addsOf(a);
+const hypoOf=a=>grandOf(a)+(a.items||[]).reduce((s,it)=>s+(it.on?lossOf(it):0),0)+(+a.extra||0);
 const GRP=[['입출금','light-dark(#257de0,#338ced)'],['저축','light-dark(#00b894,#00a888)'],['투자','light-dark(#f47230,#e76624)']];
 function rAsset(){
   vzSeq=0;for(const k in VZ)delete VZ[k];
@@ -801,27 +804,30 @@ function rAsset(){
   const cur=wkId(ymd(now)),last=as[as.length-1],prev=as[as.length-2];
   let h=`<div class="card"><div class="row" style="flex-wrap:nowrap"><span class="mute small">${last?esc(wkLabel(last.id))+' 총자산':'총자산'}</span><span class="sp"></span>${last?`<button class="btn ghost sm" data-edit="asset" data-id="${esc(last.id)}">고치기</button>`:''}</div>`;
   if(last){
-    const hy=hypoOf(last),d=prev?last.total-prev.total:null;
-    h+=`<div class="big hero" style="margin:2px 0 4px">${esc(won(last.total))}</div>
-    <p class="small" style="margin:0;color:var(--sub)">${d!=null?`지난 기록보다 <b class="${d>=0?'warn':'cool'}">${esc(signWon(d))}</b>`:'첫 기록이에요'}</p>
-    ${hy!==last.total?`<div class="kv" style="margin-top:12px"><span>손실 없었다면</span><b>${esc(won(hy))}</b></div><div class="kv"><span>지금 손실</span><b class="cool">−${esc(won(hy-last.total))}</b></div>`:''}`;
+    const hy=hypoOf(last),d=prev?grandOf(last)-grandOf(prev):null;
+    h+=`<div class="big hero" style="margin:2px 0 4px">${esc(won(grandOf(last)))}</div>
+    ${addsOf(last)?`<p class="small mute" style="margin:0 0 4px">계좌 ${esc(shortWon(+last.total||0))}원 + 추가 자산 ${esc(shortWon(addsOf(last)))}원</p>`:''}<p class="small" style="margin:0;color:var(--sub)">${d!=null?`지난 기록보다 <b class="${d>=0?'warn':'cool'}">${esc(signWon(d))}</b>`:'첫 기록이에요'}</p>
+    ${hy!==grandOf(last)?`<div class="kv" style="margin-top:12px"><span>손실 없었다면</span><b>${esc(won(hy))}</b></div><div class="kv"><span>지금 손실</span><b class="cool">−${esc(won(hy-grandOf(last)))}</b></div>`:''}`;
   }else h+=`<div class="big hero" style="margin:2px 0 4px">아직 기록 없음</div><p class="small mute" style="margin:0">매주 한 번 총자산을 적으면 흐름을 그래프로 보여줘요.</p>`;
   h+=`<div class="two" style="margin-top:14px"><label class="btn" style="display:grid;place-content:center">토스 화면 불러오기<input type="file" id="a-pick" accept="image/*" multiple hidden></label><button class="btn ghost" data-new="asset">직접 입력</button></div>
   ${last&&last.id!==cur?`<p class="small" style="margin:10px 0 0;color:var(--accink)">이번 주 자산을 아직 기록하지 않았어요.</p>`:''}</div>`;
-  if(last?.groups&&GRP.some(([g])=>last.groups[g])){
-    const gs=GRP.filter(([g])=>last.groups[g]>0),sum=gs.reduce((s,[g])=>s+last.groups[g],0);
-    h+=`<div class="card"><h3>자산 구성</h3><div class="stack">${gs.map(([g,c])=>`<i style="flex:${last.groups[g]};background:${c}"></i>`).join('')}</div><ul class="list catl">${gs.map(([g,c])=>`<li><span class="dot" style="background:${c}"></span><span class="item"><span class="t">${g} <span class="mute">${Math.round(last.groups[g]/sum*100)}%</span></span></span><span class="amt">${esc(won(last.groups[g]))}</span></li>`).join('')}</ul></div>`;
+  if(last&&((last.groups&&GRP.some(([g])=>last.groups[g]))||addsOf(last))){
+    const gv={...(last.groups||{})};const gs=GRP.filter(([g])=>gv[g]>0).map(([g,c])=>[g,c,gv[g],'']);
+    if(!gs.length&&last.total)gs.push(['계좌','light-dark(#257de0,#338ced)',+last.total,'']);
+    if(addsOf(last)>0)gs.push(['추가 자산','light-dark(#f2a600,#d28e05)',addsOf(last),(last.adds||[]).filter(x=>+x.amount).map(x=>(x.name||'이름 없음')+' '+shortWon(+x.amount)+'원').join(' · ')]);
+    const sum=gs.reduce((s,x)=>s+x[2],0);
+    h+=`<div class="card"><h3>자산 구성</h3><div class="stack">${gs.map(([g,c,v])=>`<i style="flex:${v};background:${c}"></i>`).join('')}</div><ul class="list catl">${gs.map(([g,c,v,sub])=>`<li><span class="dot" style="background:${c}"></span><span class="item"><span class="t">${g} <span class="mute">${Math.round(v/sum*100)}%</span></span>${sub?`<span class="d">${esc(sub)}</span>`:''}</span><span class="amt">${esc(won(v))}</span></li>`).join('')}</ul></div>`;
   }
   if(as.length>=2){
-    const tl=as.slice(-26),hasH=tl.some(a=>hypoOf(a)!==a.total);
+    const tl=as.slice(-26),hasH=tl.some(a=>hypoOf(a)!==grandOf(a));
     h+=`<div class="card"><h3>주별 총자산</h3>${legend([['var(--main)','실제'],...(hasH?[['var(--mute)','손실 없었다면',1]]:[])])}
-    ${lineSVG({label:'주별 총자산',n:tl.length,zero:false,series:[...(hasH?[{vals:tl.map(hypoOf),color:'var(--mute)',dash:1}]:[]),{vals:tl.map(a=>a.total),color:'var(--main)'}],
+    ${lineSVG({label:'주별 총자산',n:tl.length,zero:false,series:[...(hasH?[{vals:tl.map(hypoOf),color:'var(--mute)',dash:1}]:[]),{vals:tl.map(a=>grandOf(a)),color:'var(--main)'}],
       xl:i=>i===0||i===tl.length-1||(tl.length>6&&i===Math.floor(tl.length/2))?(d=>(d.getMonth()+1)+'/'+d.getDate())(pd(tl[i].id.slice(1))):'',
-      tip:i=>`<b>${esc(wkLabel(tl[i].id))}</b><br>실제 ${won(tl[i].total)}${hasH?`<br>손실 없었다면 ${won(hypoOf(tl[i]))}`:''}${i?`<br>지난 기록보다 ${signWon(tl[i].total-tl[i-1].total)}`:''}`})}
-    ${tbl(['주','실제','손실 없었다면'],tl.map(a=>[wkLabel(a.id),won(a.total),won(hypoOf(a))]))}</div>`;
+      tip:i=>`<b>${esc(wkLabel(tl[i].id))}</b><br>실제 ${won(grandOf(tl[i]))}${hasH?`<br>손실 없었다면 ${won(hypoOf(tl[i]))}`:''}${i?`<br>지난 기록보다 ${signWon(grandOf(tl[i])-grandOf(tl[i-1]))}`:''}`})}
+    ${tbl(['주','실제','손실 없었다면'],tl.map(a=>[wkLabel(a.id),won(grandOf(a)),won(hypoOf(a))]))}</div>`;
   }
-  if(as.length)h+=`<div class="card"><h3>기록</h3><ul class="list">${as.slice().reverse().map((a,i,arr)=>{const p=arr[i+1],d=p?a.total-p.total:null,hy=hypoOf(a);
-    return `<li><button class="item" data-edit="asset" data-id="${esc(a.id)}"><span class="t">${esc(wkLabel(a.id))}</span><span class="d">${hy!==a.total?'손실 없었다면 '+esc(shortWon(hy))+'원':''}${a.memo?(hy!==a.total?' · ':'')+esc(a.memo):''}</span></button><span style="text-align:right"><span class="amt">${esc(won(a.total))}</span>${d!=null?`<br><small class="${d>=0?'warn':'cool'}">${esc(signWon(d))}</small>`:''}</span></li>`}).join('')}</ul></div>`;
+  if(as.length)h+=`<div class="card"><h3>기록</h3><ul class="list">${as.slice().reverse().map((a,i,arr)=>{const p=arr[i+1],d=p?grandOf(a)-grandOf(p):null,hy=hypoOf(a);
+    return `<li><button class="item" data-edit="asset" data-id="${esc(a.id)}"><span class="t">${esc(wkLabel(a.id))}</span><span class="d">${hy!==grandOf(a)?'손실 없었다면 '+esc(shortWon(hy))+'원':''}${a.memo?(hy!==grandOf(a)?' · ':'')+esc(a.memo):''}</span></button><span style="text-align:right"><span class="amt">${esc(won(grandOf(a)))}</span>${d!=null?`<br><small class="${d>=0?'warn':'cool'}">${esc(signWon(d))}</small>`:''}</span></li>`}).join('')}</ul></div>`;
   $('mv-asset').innerHTML=h;
 }
 
@@ -907,12 +913,19 @@ function drawAItems(){
     <label class="small arow-on"><input type="checkbox" class="chk" data-k="on" ${x.on?'checked':''} ${lo?'':'disabled'}><span class="lo-t">${loText(lo)}</span></label><p class="small warn pw" style="margin:0" ${warn?'':'hidden'}>퍼센트가 크게 읽혔어요. 소수점이 빠지지 않았는지 확인해 주세요.</p></div>`}).join('');
   drawAPrev();
 }
+const ADDQ=['현금','받을 돈','빌려준 돈','보증금','포인트'];
+function drawAdds(){
+  const l=sheet.adds||[];
+  $('a-adds').innerHTML=l.map((x,i)=>`<div class="three addrow" data-di="${i}"><input class="f" data-k="name" value="${esc(x.name)}" placeholder="이름" aria-label="이름"><input class="f" data-k="amount" inputmode="numeric" value="${x.amount?esc(Number(x.amount).toLocaleString('ko-KR')):''}" placeholder="금액 (원)" aria-label="금액"><button type="button" class="icon" data-ddel="${i}" aria-label="이 항목 지우기">×</button></div>`).join('');
+  drawAPrev();
+}
 const loText=lo=>lo?`손실 ${esc(won(lo))} 되돌려 계산`:'수익률이 마이너스일 때 손실을 계산해요';
 function updARow(ar,x){const lo=lossOf(x),cb=ar.querySelector('[data-k=on]');if(lo&&cb.disabled){x.on=true;cb.checked=true}cb.disabled=!lo;ar.querySelector('.lo-t').innerHTML=loText(lo);ar.querySelector('.pw').hidden=!(Math.abs(+x.pct)>=20)}
 function drawAPrev(){
   if(!$('a-prev'))return;
-  const t=num($('f-amount').value),ex=num($('f-extra').value),h=hypoOf({total:t,items:sheet.items,extra:ex});
-  $('a-prev').innerHTML=h!==t?`손실 없었다면 <b>${esc(won(h))}</b><br><span class="small mute">지금보다 ${esc(won(h-t))} 많아요</span>`:'<span class="small mute">손실 항목을 넣으면 ‘손실 없었다면’ 금액도 같이 기록돼요.</span>';
+  const t=num($('f-amount').value),ex=num($('f-extra').value),rec={total:t,items:sheet.items,extra:ex,adds:sheet.adds},g=grandOf(rec),h=hypoOf(rec);
+  const a=g-t;
+  $('a-prev').innerHTML=`<div class="kv" style="border:0;padding-top:0"><span>계좌 총자산</span><b>${esc(won(t))}</b></div>${a?`<div class="kv"><span>추가 자산</span><b>+${esc(won(a))}</b></div>`:''}<div class="kv"><span><b style="color:var(--ink)">기록될 총자산</b></span><b style="font-size:17px">${esc(won(g))}</b></div>${h!==g?`<div class="kv"><span>손실 없었다면</span><b>${esc(won(h))}</b></div>`:''}`;
 }
 
 /* ---------- 가계부 · 판매: 엔화로 산 물건을 원화로 팔고, 배송 묶음별 수익 ---------- */
@@ -1333,13 +1346,16 @@ function openSheet(kind,id,preset){
     <div class="preview"><div class="row"><span class="chk" style="background:var(--main)"></span><b>미리보기</b><span class="sp"></span><span class="rep">매주</span></div><div class="bar"><i style="width:62%"></i></div><span class="btn" style="display:grid;place-content:center">버튼은 이렇게 보여요</span></div>`;}
   if(kind==='asset'){const a=it||{total:'',date:ymd(now),items:[],extra:'',memo:''};
     sheet.items=(a.items||[]).map(x=>({...x}));sheet.groups=a.groups||null;
+    {const last=Object.values(S.asset||{}).sort((x,y)=>x.id.localeCompare(y.id)).pop();sheet.adds=((it?it.adds:last?.adds)||[]).map(x=>({...x}))}
     h=`<h2>${it?esc(wkLabel(it.id))+' 자산':'총자산 기록'}</h2>
     <p class="small ocrmsg" id="a-ocr"${it&&!preset?.ocr?' hidden':''}>${preset?.ocr?'':'토스 앱의 ‘자산’ 화면을 캡처해서 불러오면 자동으로 채워져요.'}</p>
-    <label class="amtbox"><span>총자산</span><span class="row" style="gap:4px;flex-wrap:nowrap"><input class="f" id="f-amount" inputmode="numeric" required value="${a.total?esc(Number(a.total).toLocaleString('ko-KR')):''}" placeholder="0" autocomplete="off"><b>원</b></span></label>
+    <label class="amtbox"><span>계좌 총자산 (토스 등)</span><span class="row" style="gap:4px;flex-wrap:nowrap"><input class="f" id="f-amount" inputmode="numeric" value="${a.total?esc(Number(a.total).toLocaleString('ko-KR')):''}" placeholder="0" autocomplete="off"><b>원</b></span></label>
     <div class="two">${field('기준 날짜',`<input class="f" type="date" id="f-date" required value="${esc(a.date||ymd(now))}">`)}${field('메모',`<input class="f" id="f-memo" value="${esc(a.memo||'')}" placeholder="예: 월급 들어옴">`)}</div>
     <div><h3 style="margin:4px 0 2px">손실이 없었다면?</h3><p class="small mute" style="margin:0 0 8px">떨어진 주식이나 환율 손실을 되돌려서, 손해가 없었을 때의 총자산도 같이 기록해요. 수익률은 토스에 보이는 숫자 그대로(예: -3.68) 적으면 돼요.</p>
     <div id="a-items"></div>
     <div class="row" style="margin-top:2px"><button type="button" class="btn ghost sm" id="a-add">+ 항목 추가</button>${navigator.clipboard?.readText?'<button type="button" class="btn ghost sm" id="a-paste">복사한 글자로 채우기</button>':''}</div></div>
+    <div><h3 style="margin:4px 0 2px">추가 자산</h3><p class="small mute" style="margin:0 0 8px">지갑 속 현금, 받을 돈처럼 계좌에 안 잡히는 돈을 더해요. 다음 주 기록에도 그대로 이어져요.</p>
+    <div id="a-adds"></div><div class="chips" style="margin-top:4px">${ADDQ.map(q=>`<button type="button" data-aq="${q}">+ ${q}</button>`).join('')}</div></div>
     ${field('그 밖의 손실 직접 적기 (원)',`<input class="f" id="f-extra" inputmode="numeric" value="${a.extra?esc(Number(a.extra).toLocaleString('ko-KR')):''}" placeholder="예: 300,000">`)}
     <div class="apreview" id="a-prev"></div>`;}
   if(kind==='shift')h=shiftSheet();
@@ -1359,7 +1375,7 @@ function openSheet(kind,id,preset){
   if(kind==='tx'||kind==='fix')drawCats();
   if($('f-body'))grow($('f-body'));
   if(kind==='quick')drawQuick();
-  if(kind==='asset')drawAItems();
+  if(kind==='asset'){drawAdds();drawAItems()}
   if(kind==='sell')drawSellPrev();
   if(kind==='batch')drawBatchPrev();
   {const d=$('dlg');clearTimeout(d._t);d.classList.remove('closing');if(!d.open)d.showModal()}
@@ -1396,11 +1412,12 @@ $('frm').addEventListener('submit',e=>{
   if(kind==='theme'){const c=v['f-color'];put('cfg',{...(S.cfg.main||{}),id:'main',color:okColor(c)?c.toLowerCase():DEF_COLOR});closeSheet();return}
   if(kind==='quick'){drawQuick();const ok=sheet.qe.filter(e=>!e.dup);if(!ok.length){$('q-in').focus();return}
     closeSheet();addTx(ok,ok.length>1?ok.length+'건 기록했어요':(ok[0].memo||ok[0].cat)+' '+won(ok[0].amount)+' 기록했어요');return}
-  if(kind==='asset'){const t=num(v['f-amount']);if(!t){$('f-amount').focus();return}
+  if(kind==='asset'){const t=num(v['f-amount']);if(!t&&!(sheet.adds||[]).some(x=>+x.amount)){$('f-amount').focus();return}
     const nid=wkId(v['f-date']||ymd(now)),prior=S.asset[nid]?{...S.asset[nid]}:null,was=id&&id!==nid?{...S.asset[id]}:null;
     const items=(sheet.items||[]).filter(x=>x.amount||x.name||(x.pct!==''&&x.pct!=null)).map(x=>({name:String(x.name||'').trim(),amount:num(x.amount),pct:x.pct===''||x.pct==null||isNaN(parseFloat(x.pct))?null:parseFloat(x.pct),on:!!x.on&&lossOf(x)>0}));
     if(was)del('asset',id);
-    put('asset',{id:nid,date:v['f-date']||ymd(now),total:t,items,extra:num(v['f-extra']),memo:v['f-memo'].trim(),groups:sheet.groups||null,updated:Date.now()});
+    const adds=(sheet.adds||[]).filter(x=>+x.amount).map(x=>({name:String(x.name||'').trim(),amount:num(x.amount)}));
+    put('asset',{id:nid,date:v['f-date']||ymd(now),total:t,adds,items,extra:num(v['f-extra']),memo:v['f-memo'].trim(),groups:sheet.groups||null,updated:Date.now()});
     closeSheet();toast(wkLabel(nid)+' 자산을 기록했어요',()=>{if(prior)put('asset',prior);else del('asset',nid);if(was)put('asset',was)});return}
   if(kind==='shift'){saveShifts();return}
   if(kind==='sell'){const jpy=num(v['f-jpy']);if(!v['f-name'].trim()&&!jpy){$('f-name').focus();return}
@@ -1422,6 +1439,8 @@ $('frm').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='f-cancel')closeSheet();
   if(b.dataset.qf){const t=sheet.fv[+b.dataset.qf];closeSheet();addTx([{type:t.type,amount:t.amount,cat:t.cat,memo:t.memo,date:ymd(new Date())}],(t.memo||t.cat)+' '+won(t.amount)+' 기록했어요');return}
+  if(b.dataset.aq){sheet.adds.push({name:b.dataset.aq,amount:''});drawAdds();$('a-adds').lastElementChild?.querySelector('[data-k=amount]')?.focus()}
+  if(b.dataset.ddel){sheet.adds.splice(+b.dataset.ddel,1);drawAdds()}
   if(b.id==='a-add'){sheet.items.push({name:'',amount:'',pct:'',on:true});drawAItems();$('a-items').lastElementChild?.querySelector('input')?.focus()}
   if(b.dataset.adel){sheet.items.splice(+b.dataset.adel,1);drawAItems()}
   if(b.id==='a-paste'){navigator.clipboard.readText().then(x=>{if(!x||sheet?.kind!=='asset')return;$('a-ocr').hidden=false;applyToss(mergeToss([parseToss(x)]))}).catch(()=>{})}
@@ -1443,6 +1462,8 @@ $('frm').addEventListener('input',e=>{
   if(['f-extra','f-jpy','f-price','f-fee','f-shipJpy','f-shipKrw','f-etc'].includes(e.target.id)){const n=num(e.target.value);e.target.value=n?n.toLocaleString('ko-KR'):''}
   if(sheet?.kind==='sell')drawSellPrev();
   if(sheet?.kind==='batch')drawBatchPrev();
+  const dr=e.target.closest('.addrow');
+  if(dr&&sheet?.kind==='asset'){const x=sheet.adds[+dr.dataset.di],k=e.target.dataset.k;if(x&&k==='amount'){const n=num(e.target.value);e.target.value=n?n.toLocaleString('ko-KR'):'';x.amount=n}else if(x)x.name=e.target.value}
   const ar=e.target.closest('.arow');
   if(ar&&sheet?.kind==='asset'){const x=sheet.items[+ar.dataset.ai],k=e.target.dataset.k;if(!x||!k)return;
     if(k==='on')x.on=e.target.checked;
