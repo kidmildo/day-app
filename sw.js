@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when the app's files change.
-const VERSION = 'myday-v5';
+const VERSION = 'myday-v6';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'fonts/PretendardVariable.woff2'];
 
 self.addEventListener('install', e => {
