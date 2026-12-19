@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when the app's files change.
-const VERSION = 'myday-v11';
+const VERSION = 'myday-v12';
 // Big, rarely changing files (the text reader for screenshots) live in their own cache.
 const VENDOR = 'myday-vendor-1';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'fonts/PretendardVariable.woff2', 'img/kuri-face.png', 'img/kuri-stand.png', 'img/kuri-peek.png', 'img/kuri-trio.jpg', 'img/kuri-pair.jpg'];
