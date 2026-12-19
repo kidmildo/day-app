@@ -40,6 +40,8 @@ header p{display:none}
 .empty .km{display:inline-block;vertical-align:middle;margin:-4px 8px -4px 0}
 li.empty{gap:0!important}
 .empty-card .km{margin-bottom:4px}
+.kpanel{display:block;width:min(220px,70%);height:auto;border-radius:14px;margin-bottom:6px}
+#km-btn .km{width:32px;height:32px;object-fit:contain}
 #theme-btn{display:flex;align-items:center;gap:6px;border:0;background:var(--card);border-radius:99px;padding:5px 11px 5px 5px;min-height:34px;font-size:13px;font-weight:600;color:var(--sub)}
 #theme-btn i{width:26px;height:26px;border-radius:99px;background:var(--main)}
 /* bottom tab bar */
@@ -239,31 +241,8 @@ footer details{margin-top:12px}
 </style>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
-<clipPath id="km-clip"><path d="M50 13C77 13 90 33 90 56C90 79 74 91 50 91C26 91 10 79 10 56C10 33 23 13 50 13Z"/></clipPath>
-<g id="km-body">
-<path d="M13 66c-6 1-7 8-2 10M87 66c6 1 7 8 2 10" fill="#fbe3c0" stroke="#2f2622" stroke-width="3" stroke-linecap="round"/>
-<path d="M36 90q2 3 5 0M59 90q2 3 5 0" fill="#fbe3c0" stroke="#2f2622" stroke-width="3" stroke-linecap="round"/>
-<path d="M50 13C77 13 90 33 90 56C90 79 74 91 50 91C26 91 10 79 10 56C10 33 23 13 50 13Z" fill="#fbe3c0"/>
-<path clip-path="url(#km-clip)" d="M4 37C20 44 40 46 50 35C60 46 80 44 96 37V0H4Z" fill="#9b6649"/>
-<path clip-path="url(#km-clip)" d="M4 37C20 44 40 46 50 35C60 46 80 44 96 37" fill="none" stroke="#2f2622" stroke-width="3" stroke-linejoin="round"/>
-<path d="M50 13C77 13 90 33 90 56C90 79 74 91 50 91C26 91 10 79 10 56C10 33 23 13 50 13Z" fill="none" stroke="#2f2622" stroke-width="2.8"/>
-<ellipse cx="26" cy="66" rx="8" ry="5" fill="#f8b5c3"/><ellipse cx="74" cy="66" rx="8" ry="5" fill="#f8b5c3"/>
-<path d="M22 68l2-4M26 68l2-4M30 68l2-4M70 68l2-4M74 68l2-4M78 68l2-4" stroke="#ea8399" stroke-width="1.2" stroke-linecap="round"/>
-</g>
-</defs>
-<symbol id="km" viewBox="0 0 100 100"><use href="#km-body"/>
-<ellipse cx="38" cy="59" rx="3.6" ry="4.2" fill="#2f2622"/><ellipse cx="62" cy="59" rx="3.6" ry="4.2" fill="#2f2622"/><circle cx="39.2" cy="57.6" r="1.3" fill="#fff"/><circle cx="63.2" cy="57.6" r="1.3" fill="#fff"/>
-<path d="M44.5 66q2.75 3 5.5 0q2.75 3 5.5 0" fill="none" stroke="#2f2622" stroke-width="2" stroke-linecap="round"/></symbol>
-<symbol id="km-sleep" viewBox="0 0 100 100"><use href="#km-body"/>
-<path d="M34 60q4 3 8 0M58 60q4 3 8 0M45.5 67q2.25 2.4 4.5 0q2.25 2.4 4.5 0" fill="none" stroke="#2f2622" stroke-width="2" stroke-linecap="round"/></symbol>
-<symbol id="km-yay" viewBox="0 0 100 100"><use href="#km-body"/>
-<path d="M34 61q4-5 8 0M58 61q4-5 8 0" fill="none" stroke="#2f2622" stroke-width="2.4" stroke-linecap="round"/>
-<path d="M44 65q6 1 12 0q-1 7-6 7q-5 0-6-7Z" fill="#e2626f" stroke="#2f2622" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-</svg>
 <header><div class="wrap">
-  <button type="button" id="km-btn" aria-label="쿠리"><svg class="km" width="30" height="30" aria-hidden="true"><use href="#km"/></svg></button><h1 id="hd">오늘</h1><p id="hs"></p>
+  <button type="button" id="km-btn" aria-label="쿠리"><img class="km" src="img/kuri-face.png" width="32" height="32" alt=""></button><h1 id="hd">오늘</h1><p id="hs"></p>
   <button id="theme-btn" type="button" aria-label="오늘의 색 바꾸기"><i></i>오늘의 색</button>
 </div></header>
 
@@ -353,7 +332,7 @@ footer details{margin-top:12px}
 
 <dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
 <button id="fab" data-new="quick" aria-label="지출 빠르게 기록"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-<div id="toast" hidden><svg class="km" width="26" height="26" aria-hidden="true" style="flex:none;margin-inline-start:-6px"><use href="#km-yay"/></svg><span id="toast-t"></span><button id="toast-u">되돌리기</button></div>
+<div id="toast" hidden><img class="km" src="img/kuri-face.png" width="28" height="28" alt="" style="margin-inline-start:-6px;object-fit:contain"><span id="toast-t"></span><button id="toast-u">되돌리기</button></div>
 
 <script>
 {
@@ -552,7 +531,7 @@ function rNotes(){
   const q=$('n-q').value.trim().toLowerCase();
   for(const b of document.querySelectorAll('[data-nv]'))b.setAttribute('aria-pressed',b.dataset.nv===ui.nv);
   const l=Object.values(S.note).filter(n=>!q||((n.title||'')+' '+(n.body||'')).toLowerCase().includes(q)).sort((a,b)=>(b.updated||0)-(a.updated||0));
-  if(!l.length){$('n-list').innerHTML=`<div class="card empty-card">${KM(q?'':'sleep',72)}<b>${q?'찾는 메모가 없어요':'아직 메모가 없어요'}</b><span>${q?'다른 낱말로 찾아보세요.':'생각나는 것을 가볍게 적어 두세요.'}</span>${q?'':'<button class="btn" data-new="note">첫 메모 쓰기</button>'}</div>`;return}
+  if(!l.length){$('n-list').innerHTML=`<div class="card empty-card">${q?KM('',72):'<img class="kpanel" src="img/kuri-trio.jpg" alt="">'}<b>${q?'찾는 메모가 없어요':'아직 메모가 없어요'}</b><span>${q?'다른 낱말로 찾아보세요.':'생각나는 것을 가볍게 적어 두세요.'}</span>${q?'':'<button class="btn" data-new="note">첫 메모 쓰기</button>'}</div>`;return}
   const pins=q?[]:l.filter(n=>n.pin),rest=q?l:l.filter(n=>!n.pin);
   const block=(title,arr)=>!arr.length?'':`${title?`<p class="sect">${title} <span>${arr.length}</span></p>`:''}${ui.nv==='list'?`<div class="card" style="padding-block:6px"><ul class="list">${arr.map(noteRow).join('')}</ul></div>`:`<div class="notes">${arr.map(noteCard).join('')}</div>`}`;
   $('n-list').innerHTML=block(pins.length?'고정됨':'',pins)+block(pins.length?'메모':'',rest);
@@ -576,7 +555,7 @@ function rMoney(){
   const f=l.filter(t=>(!st.cat||(t.cat===st.cat&&t.type!=='in'))&&(!q||(t.memo+' '+t.cat).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   const g={};for(const t of f)(g[t.date]??=[]).push(t);
   $('m-list').innerHTML=f.length?Object.entries(g).map(([d,ts])=>{const o=ts.filter(t=>t.type!=='in').reduce((s,t)=>s+(+t.amount||0),0);
-    return `<div class="dayhead"><span>${esc(fmtD(d))}</span><span>${o?'−'+esc(won(o)):''}</span></div><ul class="list">${ts.map(txRow).join('')}</ul>`}).join(''):'<p class="empty">'+KM('')+'아직 기록이 없어요. 기록하기를 눌러 시작해 보세요.</p>';
+    return `<div class="dayhead"><span>${esc(fmtD(d))}</span><span>${o?'−'+esc(won(o)):''}</span></div><ul class="list">${ts.map(txRow).join('')}</ul>`}).join(''):'<img class="kpanel" src="img/kuri-pair.jpg" alt="" style="margin:8px auto 4px"><p class="empty" style="text-align:center">'+'아직 기록이 없어요. 기록하기를 눌러 시작해 보세요.</p>';
 }
 const VIEWS={today:rToday,cal:rCal,notes:rNotes,money:rMoney};
 function view(){const v=location.hash.slice(1);return VIEWS[v]?v:'today'}
@@ -601,7 +580,8 @@ function render(){
   VIEWS[v]();
 }
 
-const KM=(v,n=26)=>`<svg class="km" width="${n}" height="${n}" aria-hidden="true"><use href="#km${v?'-'+v:''}"/></svg>`;
+const KMI={'':'kuri-stand.png',sleep:'kuri-stand.png',yay:'kuri-peek.png',face:'kuri-face.png'};
+const KM=(v,n=26)=>`<img class="km" src="img/${KMI[v||'']}" height="${n}" alt="" style="width:auto;object-fit:contain">`;
 /* ---------- quick entry: one line or a pasted payment text ---------- */
 const KW={'식비':'밥 식당 김밥 분식 점심 저녁 아침 야식 배민 배달 요기요 쿠팡이츠 치킨 피자 버거 맥도날드 롯데리아 맘스터치 국밥 고기 삼겹 초밥 라면 떡볶이 도시락 반찬 한식 중식 짜장 짬뽕 일식 돈까스 술 맥주 포차 이자카야 학식 회식',
 '카페·간식':'카페 커피 스타벅스 스벅 투썸 이디야 메가커피 메가mgc 컴포즈 빽다방 폴바셋 할리스 공차 베이커리 빵 파리바게뜨 뚜레쥬르 디저트 케이크 아이스크림 배스킨 편의점 gs25 cu 세븐일레븐 이마트24 간식 음료 과자',
@@ -845,7 +825,7 @@ $('m-next').onclick=()=>{st.mm=shift(st.mm,1);st.cat=null;rMoney();for(const i o
 $('n-q').addEventListener('input',rNotes);
 $('m-q').addEventListener('input',rMoney);
 function kmHop(){const k=$('km-btn');if(RM.matches||!k.animate)return;k.animate([{transform:'none'},{transform:'translateY(-5px) scale(1.06,.95)'},{transform:'none'}],{duration:340,easing:EASE})}
-{let t=0;$('km-btn').onclick=()=>{const u=$('km-btn').querySelector('use');u.setAttribute('href','#km-yay');kmHop();clearTimeout(t);t=setTimeout(()=>u.setAttribute('href','#km'),1200)}}
+$('km-btn').onclick=kmHop;
 const ORDER=['today','cal','notes','money'],pos={};let curView=view();
 const quickHash=()=>{if(location.hash!=='#quick')return false;history.replaceState(null,'',location.pathname+location.search+'#'+curView);render();openSheet('quick');return true};
 addEventListener('hashchange',()=>{
