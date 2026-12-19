@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when the app's files change.
-const VERSION = 'myday-v9';
+const VERSION = 'myday-v10';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'fonts/PretendardVariable.woff2', 'img/kuri-face.png', 'img/kuri-stand.png', 'img/kuri-peek.png', 'img/kuri-trio.jpg', 'img/kuri-pair.jpg'];
 
 self.addEventListener('install', e => {
