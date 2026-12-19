@@ -1,5 +1,7 @@
 // Offline cache. Bump VERSION when the app's files change.
-const VERSION = 'myday-v10';
+const VERSION = 'myday-v11';
+// Big, rarely changing files (the text reader for screenshots) live in their own cache.
+const VENDOR = 'myday-vendor-1';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'fonts/PretendardVariable.woff2', 'img/kuri-face.png', 'img/kuri-stand.png', 'img/kuri-peek.png', 'img/kuri-trio.jpg', 'img/kuri-pair.jpg'];
 
 self.addEventListener('install', e => {
@@ -8,7 +10,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== VENDOR).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -30,6 +32,16 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.includes('/vendor/')) {
+    e.respondWith(caches.open(VENDOR).then(async c => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
   e.respondWith(fetch(req).then(res => {
     if (res.ok) caches.open(VERSION).then(c => c.put(req, res.clone()));
     return res;
